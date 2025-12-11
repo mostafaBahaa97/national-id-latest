@@ -19,8 +19,6 @@
   "license": "MIT",
   "dependencies": {
     "@supabase/supabase-js": "^2.38.0"
-  },
-  "devDependencies": {
-    "vercel": "^latest"
   }
+
 }
