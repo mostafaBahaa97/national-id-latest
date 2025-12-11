@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مسح البطاقة الوطنية</title>
+  <!-- Tesseract.js for OCR (better for Arabic numbers) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 15px;
+      direction: rtl;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 450px;
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 25px 20px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .content {
+      padding: 25px 20px;
+    }
+
+    .auth-container, .main-container {
+      display: none;
+    }
+
+    .auth-container.active, .main-container.active {
+      display: block;
+    }
+
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: bold;
+      color: #333;
+      font-size: 14px;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: border 0.3s;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: white;
+      color: #667eea;
+      border: 2px solid #667eea;
+      margin-top: 10px;
+      font-size: 14px;
+      padding: 10px;
+    }
+
+    .btn-success {
+      background: #28a745;
+      color: white;
+      margin-bottom: 10px;
+    }
+
+    .btn-warning {
+      background: #ffc107;
+      color: #000;
+    }
+
+    .tab-buttons {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 25px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      background: #f0f0f0;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: bold;
+      transition: all 0.3s;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .camera-container {
+      position: relative;
+      margin-bottom: 18px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #000;
+      width: 100%;
+    }
+
+    video, #captured-image, #cropped-preview {
+      width: 100%;
+      display: block;
+      max-height: 400px;
+      object-fit: contain;
+    }
+
+    #captured-image, #cropped-preview {
+      display: none;
+    }
+
+    .crop-overlay {
+      position: absolute;
+      border: 3px solid #00ff00;
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.7);
+      pointer-events: none;
+      display: none;
+    }
+
+    .crop-label {
+      position: absolute;
+      top: -30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #00ff00;
+      color: #000;
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    canvas {
+      display: none;
+    }
+
+    .camera-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .control-btn {
+      padding: 10px;
+      border: 2px solid #667eea;
+      background: white;
+      color: #667eea;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.3s;
+      font-size: 14px;
+    }
+
+    .control-btn.active {
+      background: #667eea;
+      color: white;
+    }
+
+    .control-btn.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .status {
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      text-align: center;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .status.success {
+      background: #d4edda;
+      color: #155724;
+      border: 2px solid #c3e6cb;
+    }
+
+    .status.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 2px solid #f5c6cb;
+    }
+
+    .status.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 2px solid #bee5eb;
+    }
+
+    .scanning-indicator {
+      text-align: center;
+      padding: 18px;
+      color: #667eea;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .spinner {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #667eea;
+      border-radius: 50%;
+      width: 35px;
+      height: 35px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 10px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .user-info {
+      background: #f8f9fa;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .user-info span {
+      font-weight: bold;
+      color: #667eea;
+      font-size: 14px;
+    }
+
+    .detected-numbers {
+      background: #fff3cd;
+      border: 2px solid #ffc107;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 18px;
+    }
+
+    .detected-numbers h3 {
+      color: #856404;
+      font-size: 14px;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .detected-numbers .number {
+      font-size: 24px;
+      font-weight: bold;
+      color: #667eea;
+      letter-spacing: 2px;
+      font-family: monospace;
+      direction: ltr;
+      text-align: center;
+      margin-bottom: 15px;
+    }
+
+    .detected-numbers input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #667eea;
+      border-radius: 8px;
+      font-size: 18px;
+      text-align: center;
+      letter-spacing: 2px;
+      font-family: monospace;
+      direction: ltr;
+      margin-bottom: 10px;
+    }
+
+    .instruction-box {
+      background: #e7f3ff;
+      border: 2px solid #2196F3;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .instruction-box h4 {
+      color: #1976D2;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    .instruction-box ul {
+      margin-right: 20px;
+      margin-top: 8px;
+    }
+
+    .instruction-box li {
+      margin-bottom: 5px;
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        max-width: 100%;
+      }
+
+      .header h1 {
+        font-size: 20px;
+      }
+
+      .header p {
+        font-size: 13px;
+      }
+
+      .content {
+        padding: 20px 15px;
+      }
+
+      .btn, .tab-btn {
+        font-size: 14px;
+        padding: 12px;
+      }
+
+      video, #captured-image, #cropped-preview {
+        max-height: 300px;
+      }
+
+      .detected-numbers .number {
+        font-size: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📱 مسح البطاقة الوطنية</h1>
+      <p>نظام تسجيل الأرقام الوطنية بالذكاء الاصطناعي</p>
+    </div>
+
+    <div class="content">
+      <div id="statusMsg"></div>
+
+      <!-- Login Container -->
+      <div id="auth-container" class="auth-container active">
+        <div class="form-group">
+          <label>اسم المستخدم:</label>
+          <input type="text" id="login-username" placeholder="أدخل اسم المستخدم">
+        </div>
+        <div class="form-group">
+          <label>كلمة المرور:</label>
+          <input type="password" id="login-password" placeholder="أدخل كلمة المرور">
+        </div>
+        <button class="btn btn-primary" onclick="login()">تسجيل الدخول</button>
+      </div>
+
+      <!-- Main App Container -->
+      <div id="main-container" class="main-container">
+        <div class="user-info">
+          <span id="current-user"></span>
+          <button class="btn-secondary" onclick="logout()">تسجيل الخروج</button>
+        </div>
+
+        <div class="tab-buttons">
+          <button class="tab-btn active" onclick="switchTab('manual')">إدخال يدوي</button>
+          <button class="tab-btn" onclick="switchTab('scan')">مسح ضوئي AI</button>
+        </div>
+
+        <!-- Manual Entry Tab -->
+        <div id="manual-tab" class="tab-content active">
+          <div class="form-group">
+            <label>الرقم الوطني (14 رقم إنجليزي):</label>
+            <input type="text" id="nationalId" placeholder="1XXXXXXXXXXXXX" maxlength="14">
+          </div>
+          <button class="btn btn-primary" onclick="submitManual()">حفظ الرقم</button>
+        </div>
+
+        <!-- Scan Tab -->
+        <div id="scan-tab" class="tab-content">
+          <div class="instruction-box">
+            <h4>📋 تعليمات المسح:</h4>
+            <ul>
+              <li>✅ ضع البطاقة على سطح مستوٍ بإضاءة جيدة</li>
+              <li>✅ تأكد من ظهور الرقم في الزاوية السفلية اليمنى بوضوح</li>
+              <li>✅ اضغط "التقاط" عندما يكون الرقم واضح</li>
+              <li>✅ سيتم قص المنطقة تلقائياً للتركيز على الرقم</li>
+            </ul>
+          </div>
+
+          <div class="camera-controls">
+            <button class="control-btn" id="cameraBtn" onclick="toggleCamera()">📷 فتح الكاميرا</button>
+            <button class="control-btn" id="flashBtn" onclick="toggleFlash()" disabled>🔦 الفلاش</button>
+            <button class="control-btn full-width" id="captureBtn" onclick="captureImage()" disabled style="display:none;">📸 التقاط وتحليل</button>
+          </div>
+
+          <div class="camera-container" id="cameraContainer" style="display:none;">
+            <video id="video" autoplay playsinline></video>
+            <div class="crop-overlay" id="cropOverlay">
+              <div class="crop-label">منطقة الرقم</div>
+            </div>
+            <img id="captured-image" alt="Captured ID">
+            <img id="cropped-preview" alt="Cropped Number">
+            <canvas id="canvas"></canvas>
+            <canvas id="croppedCanvas"></canvas>
+          </div>
+
+          <div id="scanningStatus"></div>
+          <div id="detectedNumbers"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // API calls are now handled by backend for security
+
+    let stream = null;
+    let flashEnabled = false;
+    let currentUser = null;
+
+    const arabicToEnglish = {
+      '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
+      '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9'
+    };
+
+    function convertArabicToEnglish(str) {
+      return str.replace(/[٠-٩]/g, d => arabicToEnglish[d]);
+    }
+
+    window.onload = () => {
+      const savedUser = localStorage.getItem('currentUser');
+      if (savedUser) {
+        currentUser = savedUser;
+        showMainApp();
+      }
+    };
+
+    async function login() {
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value.trim();
+
+      if (!username || !password) {
+        showStatus('الرجاء إدخال اسم المستخدم وكلمة المرور', 'error');
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'login', username, password })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          showStatus(result.error || 'خطأ في تسجيل الدخول', 'error');
+          return;
+        }
+
+        currentUser = result.username;
+        localStorage.setItem('currentUser', result.username);
+        showMainApp();
+        showStatus('تم تسجيل الدخول بنجاح', 'success');
+      } catch (error) {
+        console.error(error);
+        showStatus('حدث خطأ أثناء تسجيل الدخول', 'error');
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      localStorage.removeItem('currentUser');
+      document.getElementById('auth-container').classList.add('active');
+      document.getElementById('main-container').classList.remove('active');
+      document.getElementById('login-username').value = '';
+      document.getElementById('login-password').value = '';
+      showStatus('تم تسجيل الخروج', 'info');
+      
+      if (stream) {
+        stopCamera();
+      }
+    }
+
+    function showMainApp() {
+      document.getElementById('auth-container').classList.remove('active');
+      document.getElementById('main-container').classList.add('active');
+      document.getElementById('current-user').textContent = `مرحباً: ${currentUser}`;
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+      
+      event.target.classList.add('active');
+      document.getElementById(tab + '-tab').classList.add('active');
+
+      if (tab === 'manual' && stream) {
+        stopCamera();
+      }
+    }
+
+    function showStatus(message, type) {
+      const statusDiv = document.getElementById('statusMsg');
+      statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+      setTimeout(() => statusDiv.innerHTML = '', 5000);
+    }
+
+    function validateNationalId(id) {
+      if (id.length !== 14) return false;
+      if (!/^[123]\d{13}$/.test(id)) return false;
+      return true;
+    }
+
+    async function checkDuplicate(idNumber) {
+      try {
+        const response = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'checkDuplicate', idNumber })
+        });
+
+        const result = await response.json();
+        return result.duplicate;
+      } catch (error) {
+        console.error(error);
+        throw error;
+      }
+    }
+
+    async function saveToDatabase(idNumber) {
+      try {
+        const response = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'saveId', idNumber, username: currentUser })
+        });
+
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        return result;
+      } catch (error) {
+        console.error(error);
+        throw error;
+      }
+    }
+
+    async function submitManual() {
+      let idNumber = document.getElementById('nationalId').value.trim();
+
+      if (!validateNationalId(idNumber)) {
+        showStatus('الرقم الوطني غير صحيح. يجب أن يكون 14 رقم إنجليزي ويبدأ بـ 1 أو 2 أو 3', 'error');
+        return;
+      }
+
+      try {
+        const duplicate = await checkDuplicate(idNumber);
+        if (duplicate) {
+          showStatus(`هذا الرقم مسجل من قبل: ${duplicate.username}`, 'error');
+          return;
+        }
+
+        await saveToDatabase(idNumber);
+        showStatus('✅ تم حفظ الرقم بنجاح!', 'success');
+        document.getElementById('nationalId').value = '';
+      } catch (error) {
+        console.error(error);
+        showStatus('حدث خطأ أثناء الحفظ', 'error');
+      }
+    }
+
+    async function toggleCamera() {
+      const cameraBtn = document.getElementById('cameraBtn');
+      const flashBtn = document.getElementById('flashBtn');
+      const captureBtn = document.getElementById('captureBtn');
+      const cameraContainer = document.getElementById('cameraContainer');
+      const video = document.getElementById('video');
+      const cropOverlay = document.getElementById('cropOverlay');
+
+      if (stream) {
+        stopCamera();
+        return;
+      }
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { 
+            facingMode: 'environment',
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+
+        video.srcObject = stream;
+        video.style.display = 'block';
+        cameraContainer.style.display = 'block';
+        
+        video.onloadedmetadata = () => {
+          const videoWidth = video.videoWidth;
+          const videoHeight = video.videoHeight;
+          
+          // Position crop overlay at bottom-right (40% width, 25% height)
+          const cropWidth = videoWidth * 0.4;
+          const cropHeight = videoHeight * 0.25;
+          const cropLeft = videoWidth - cropWidth - (videoWidth * 0.05);
+          const cropTop = videoHeight - cropHeight - (videoHeight * 0.05);
+          
+          cropOverlay.style.width = `${(cropWidth / videoWidth) * 100}%`;
+          cropOverlay.style.height = `${(cropHeight / videoHeight) * 100}%`;
+          cropOverlay.style.left = `${(cropLeft / videoWidth) * 100}%`;
+          cropOverlay.style.top = `${(cropTop / videoHeight) * 100}%`;
+          cropOverlay.style.display = 'block';
+        };
+
+        cameraBtn.textContent = '⏹️ إيقاف الكاميرا';
+        cameraBtn.classList.add('active');
+        flashBtn.disabled = false;
+        captureBtn.disabled = false;
+        captureBtn.style.display = 'block';
+      } catch (error) {
+        console.error(error);
+        showStatus('لا يمكن الوصول للكاميرا', 'error');
+      }
+    }
+
+    async function captureImage() {
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('canvas');
+      const croppedCanvas = document.getElementById('croppedCanvas');
+      const croppedPreview = document.getElementById('cropped-preview');
+      const cropOverlay = document.getElementById('cropOverlay');
+      const ctx = canvas.getContext('2d');
+
+      document.getElementById('scanningStatus').innerHTML = 
+        '<div class="scanning-indicator"><div class="spinner"></div>جاري قص وتحليل الصورة...</div>';
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0);
+
+      // Calculate crop area (bottom-right 40% x 25%)
+      const cropWidth = canvas.width * 0.4;
+      const cropHeight = canvas.height * 0.25;
+      const cropX = canvas.width - cropWidth - (canvas.width * 0.05);
+      const cropY = canvas.height - cropHeight - (canvas.height * 0.05);
+
+      // Create cropped canvas
+      croppedCanvas.width = cropWidth;
+      croppedCanvas.height = cropHeight;
+      const croppedCtx = croppedCanvas.getContext('2d');
+      
+      croppedCtx.drawImage(
+        canvas,
+        cropX, cropY, cropWidth, cropHeight,
+        0, 0, cropWidth, cropHeight
+      );
+
+      // Enhance the cropped image
+      enhanceImage(croppedCanvas, croppedCtx);
+
+      // Show preview
+      croppedPreview.src = croppedCanvas.toDataURL('image/png');
+      croppedPreview.style.display = 'block';
+      video.style.display = 'none';
+      cropOverlay.style.display = 'none';
+
+      await scanWithTesseract(croppedCanvas);
+    }
+
+    function enhanceImage(canvas, ctx) {
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+
+      // Increase contrast and convert to grayscale
+      for (let i = 0; i < data.length; i += 4) {
+        const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
+        const contrast = 2.0;
+        const factor = (259 * (contrast * 255 + 255)) / (255 * (259 - contrast * 255));
+        let value = factor * (avg - 128) + 128;
+        value = Math.max(0, Math.min(255, value));
+        
+        data[i] = value;
+        data[i + 1] = value;
+        data[i + 2] = value;
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+    }
+
+    async function scanWithTesseract(canvas) {
+      try {
+        document.getElementById('scanningStatus').innerHTML = 
+          '<div class="scanning-indicator"><div class="spinner"></div>جاري قراءة الأرقام باستخدام OCR...</div>';
+        
+        const imageData = canvas.toDataURL('image/png', 0.95);
+        
+        console.log('🚀 Starting Tesseract OCR...');
+        
+        // Use Tesseract.js with Arabic language support
+        const { data: { text } } = await Tesseract.recognize(
+          imageData,
+          ['ara', 'eng'],  // Arabic and English
+          {
+            logger: m => console.log('OCR Progress:', m)
+          }
+        );
+        
+        console.log('📝 Raw OCR Output:', text);
+        document.getElementById('scanningStatus').innerHTML = '';
+        
+        // Convert Arabic to English
+        let converted = convertArabicToEnglish(text);
+        console.log('🔄 After Arabic→English:', converted);
+        
+        // Remove ALL non-digit characters
+        let digitsOnly = converted.replace(/\D/g, '');
+        console.log('🔢 Digits Only:', digitsOnly);
+        console.log('📏 Length:', digitsOnly.length);
+        
+        // Try to find 14-digit sequence starting with 1, 2, or 3
+        const match = digitsOnly.match(/[123]\d{13}/);
+        
+        if (match) {
+          console.log('✅ Valid 14-digit found:', match[0]);
+          showDetectionResult(match[0], digitsOnly, true);
+        } else if (digitsOnly.length >= 10) {
+          console.log('⚠️ Found digits but not valid 14-digit pattern');
+          showDetectionResult(digitsOnly.substring(0, 14).padEnd(14, '0'), digitsOnly, false);
+        } else {
+          console.log('❌ Not enough digits found');
+          showDetectionResult('', digitsOnly, false);
+        }
+      } catch (error) {
+        console.error('❌ Tesseract OCR Error:', error);
+        document.getElementById('scanningStatus').innerHTML = '';
+        showStatus('حدث خطأ في قراءة الصورة. حاول مرة أخرى', 'error');
+        showDetectionResult('', '', false);
+      }
+    }
+
+    function showDetectionResult(number, allDigits, isValid) {
+      const detectedDiv = document.getElementById('detectedNumbers');
+      
+      // Show detection details for debugging
+      let debugInfo = '';
+      if (allDigits) {
+        debugInfo = `
+          <div style="background: #f0f0f0; padding: 10px; border-radius: 5px; margin-bottom: 10px; font-size: 12px; font-family: monospace; direction: ltr;">
+            <strong>🔍 تفاصيل الكشف (للتطوير):</strong><br>
+            <span style="color: #666;">الأرقام المكتشفة الكاملة:</span> <strong>${allDigits}</strong><br>
+            <span style="color: #666;">عدد الأرقام:</span> <strong>${allDigits.length}</strong><br>
+            <span style="color: #666;">الرقم المستخرج:</span> <strong>${number || 'لا يوجد'}</strong><br>
+            <span style="color: #666;">نسبة الثقة:</span> <strong>${allDigits.length >= 14 ? '✅ عالية' : allDigits.length >= 10 ? '⚠️ متوسطة' : '❌ منخفضة'}</strong>
+          </div>
+        `;
+      }
+      
+      if (isValid && number.length === 14) {
+        detectedDiv.innerHTML = `
+          <div class="detected-numbers">
+            ${debugInfo}
+            <h3>✅ تم اكتشاف الرقم بنجاح!</h3>
+            <div class="number">${number}</div>
+            <input type="text" id="confirmed-id" value="${number}" maxlength="14">
+            <p style="font-size: 12px; color: #856404; margin-bottom: 10px;">تحقق من الرقم وعدّله إذا لزم الأمر</p>
+            <button class="btn btn-success" onclick="confirmAndSave()">✅ تأكيد وحفظ</button>
+            <button class="btn btn-warning" onclick="retakeImage()">🔄 إعادة المحاولة</button>
+          </div>
+        `;
+      } else {
+        detectedDiv.innerHTML = `
+          <div class="detected-numbers">
+            ${debugInfo}
+            <h3>⚠️ يرجى التحقق من الرقم</h3>
+            <input type="text" id="confirmed-id" value="${number}" placeholder="أدخل 14 رقم" maxlength="14">
+            <p style="font-size: 12px; color: #856404; margin-bottom: 10px;">
+              ${allDigits.length > 0 ? `تم اكتشاف ${allDigits.length} رقم، يرجى التحقق والإكمال` : 'لم نتمكن من قراءة الرقم، يرجى الإدخال يدوياً'}
+            </p>
+            <button class="btn btn-success" onclick="confirmAndSave()">✅ حفظ</button>
+            <button class="btn btn-warning" onclick="retakeImage()">🔄 إعادة المحاولة</button>
+          </div>
+        `;
+      }
+    }
+
+    async function confirmAndSave() {
+      const idNumber = document.getElementById('confirmed-id').value.trim();
+
+      if (!validateNationalId(idNumber)) {
+        showStatus('الرقم الوطني غير صحيح. يجب أن يكون 14 رقم ويبدأ بـ 1 أو 2 أو 3', 'error');
+        return;
+      }
+
+      try {
+        const duplicate = await checkDuplicate(idNumber);
+        if (duplicate) {
+          showStatus(`هذا الرقم مسجل من قبل: ${duplicate.username}`, 'error');
+          return;
+        }
+
+        await saveToDatabase(idNumber);
+        showStatus('✅ تم حفظ الرقم بنجاح!', 'success');
+        stopCamera();
+      } catch (error) {
+        console.error(error);
+        showStatus('حدث خطأ أثناء الحفظ', 'error');
+      }
+    }
+
+    function retakeImage() {
+      const video = document.getElementById('video');
+      const croppedPreview = document.getElementById('cropped-preview');
+      const cropOverlay = document.getElementById('cropOverlay');
+
+      video.style.display = 'block';
+      croppedPreview.style.display = 'none';
+      cropOverlay.style.display = 'block';
+      document.getElementById('detectedNumbers').innerHTML = '';
+      document.getElementById('scanningStatus').innerHTML = '';
+    }
+
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+
+      const video = document.getElementById('video');
+      const croppedPreview = document.getElementById('cropped-preview');
+      const cropOverlay = document.getElementById('cropOverlay');
+      
+      video.style.display = 'block';
+      croppedPreview.style.display = 'none';
+      cropOverlay.style.display = 'none';
+
+      document.getElementById('cameraContainer').style.display = 'none';
+      document.getElementById('cameraBtn').textContent = '📷 فتح الكاميرا';
+      document.getElementById('cameraBtn').classList.remove('active');
+      document.getElementById('flashBtn').disabled = true;
+      document.getElementById('flashBtn').classList.remove('active');
+      document.getElementById('captureBtn').disabled = true;
+      document.getElementById('captureBtn').style.display = 'none';
+      document.getElementById('scanningStatus').innerHTML = '';
+      document.getElementById('detectedNumbers').innerHTML = '';
+      flashEnabled = false;
+    }
+
+    function toggleFlash() {
+      const flashBtn = document.getElementById('flashBtn');
+      if (!stream) return;
+
+      const track = stream.getVideoTracks()[0];
+      const capabilities = track.getCapabilities();
+
+      if (capabilities.torch) {
+        flashEnabled = !flashEnabled;
+        track.applyConstraints({
+          advanced: [{ torch: flashEnabled }]
+        });
+        flashBtn.classList.toggle('active');
+      } else {
+        showStatus('الفلاش غير مدعوم على هذا الجهاز', 'error');
+      }
+    }
+  </script>
+</body>
+</html>

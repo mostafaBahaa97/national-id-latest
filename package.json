@@ -1,0 +1,26 @@
+{
+  "name": "national-id-scanner",
+  "version": "1.0.0",
+  "description": "AI-powered Egyptian National ID scanner with Tesseract OCR",
+  "main": "index.html",
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "echo 'No build required'",
+    "start": "echo 'Vercel handles deployment'"
+  },
+  "keywords": [
+    "ocr",
+    "national-id",
+    "tesseract",
+    "supabase",
+    "arabic"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.38.0"
+  },
+  "devDependencies": {
+    "vercel": "^latest"
+  }
+}

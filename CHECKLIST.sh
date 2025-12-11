@@ -1,0 +1,42 @@
+#!/bin/bash
+
+# National ID Scanner - Vercel Deployment Checklist
+
+echo "📋 Vercel Deployment Checklist"
+echo "================================"
+echo ""
+
+echo "✅ Files prepared:"
+ls -la | grep -E "(vercel.json|package.json|.gitignore|.env.example|README.md|DEPLOYMENT.md|api/|index.html)"
+
+echo ""
+echo "📁 Project Structure:"
+echo "├── index.html (Frontend)"
+echo "├── api/"
+echo "│   └── db.js (Backend API)"
+echo "├── package.json"
+echo "├── vercel.json"
+echo "├── .gitignore"
+echo "├── .env.example"
+echo "├── README.md"
+echo "└── DEPLOYMENT.md"
+
+echo ""
+echo "🚀 Next Steps:"
+echo "1. Create GitHub account if you don't have one"
+echo "2. Initialize git and push to GitHub:"
+echo "   git init"
+echo "   git add ."
+echo "   git commit -m 'Initial commit: National ID Scanner'"
+echo "   git branch -M main"
+echo "   git remote add origin https://github.com/YOUR_USERNAME/national-id-scanner.git"
+echo "   git push -u origin main"
+echo ""
+echo "3. Go to vercel.com and import the GitHub repository"
+echo "4. Add environment variables in Vercel:"
+echo "   SUPABASE_URL=https://your-project.supabase.co"
+echo "   SUPABASE_KEY=your-service-role-key"
+echo ""
+echo "5. Deploy and test on mobile!"
+echo ""
+echo "📖 For detailed instructions, read DEPLOYMENT.md"
